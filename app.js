@@ -233,7 +233,7 @@ function createApp(prisma, config) {
     ];
     const isProtected = protectedRoots.some(root => req.path === root || req.path.startsWith(`${root}/`));
     if (!isProtected) return next();
-    return requireAuth(req, res, () => subscriptionGate(req, res, next));
+    return requireAuth(req, res, next);
   });
 
   app.use('/api/admin', createAdminRoutes(prisma, requireAuth, config));
@@ -246,7 +246,7 @@ function createApp(prisma, config) {
 
   app.use(
     '/api/inventory',
-    createInventoryRoutes(prisma, requireAuth)
+    createInventoryRoutes(prisma, requireAuth, subscriptionGate)
   );
 
   app.use(
@@ -281,6 +281,8 @@ function createApp(prisma, config) {
 
   app.use(
     '/api/advisor',
+    requireAuth,
+    subscriptionGate,
     createAdvisorRoutes(prisma, requireAuth, config)
   );
 

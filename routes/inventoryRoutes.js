@@ -78,10 +78,11 @@ function validateItem(body) {
   return data;
 }
 
-function createInventoryRoutes(prisma, requireAuth) {
+function createInventoryRoutes(prisma, requireAuth, subscriptionGate) {
   const router = express.Router();
   const stock = createStockService(prisma);
   const revenue = createStoreRevenueService(prisma);
+  const gate = subscriptionGate || ((_req, _res, next) => next());
   router.use(requireAuth, requireRole(ROLES.STORE_OWNER));
   router.get('/revenue', async (req, res, next) => {
     try { res.json(await revenue.report(req.auth.user.id, req.query)); }
@@ -131,7 +132,7 @@ function createInventoryRoutes(prisma, requireAuth) {
       errors: [...parsed.errors, ...unitErrors, ...annotated.errors],
     };
   }
-  router.post('/import/preview', receiveInventoryWorkbook, async (req, res, next) => {
+  router.post('/import/preview', gate, receiveInventoryWorkbook, async (req, res, next) => {
     try {
       const { getStoreProfile } = require('../services/storeService');
       const store = getStoreProfile(req.auth.user.id, req.auth.user.phone);
@@ -157,7 +158,7 @@ function createInventoryRoutes(prisma, requireAuth) {
       next(error);
     }
   });
-  router.post('/import/commit', receiveInventoryWorkbook, async (req, res, next) => {
+  router.post('/import/commit', gate, receiveInventoryWorkbook, async (req, res, next) => {
     try {
       const { getStoreProfile } = require('../services/storeService');
       const store = getStoreProfile(req.auth.user.id, req.auth.user.phone);

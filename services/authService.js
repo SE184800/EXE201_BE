@@ -180,21 +180,7 @@ async function login(username, password) {
     if (!accountAvailable(user, now)) return null;
     const safeUser = publicUser(user);
     const access = await subscriptionService.access(safeUser);
-    if (!access.hasAccess) {
-      return {
-        subscriptionRequired: true,
-        subscription: access.subscription,
-        renewalToken: jwt.sign(
-          { purpose: 'subscription-renew' },
-          config.jwtSecret,
-          {
-            ...RENEWAL_TOKEN_OPTIONS,
-            subject: String(user.id),
-            expiresIn: 10 * 60,
-          },
-        ),
-      };
-    }
+    safeUser.subscription = access?.subscription || null;
 
     const session = await prisma.$transaction(
       async (tx) => {

@@ -7,8 +7,8 @@ function importBlockReason(order, driverInfo) {
   if (order.complaint && ['OPEN', 'IN_REVIEW', 'ESCALATED'].includes(order.complaint.status)) {
     return 'Cần xử lý xong khiếu nại trước khi thêm vào kho.';
   }
-  if (order.status !== 'COMPLETED') {
-    return 'Cần hoàn tất thanh toán và xác nhận đơn thành công trước khi nhập kho.';
+  if (!['DELIVERED', 'COMPLETED'].includes(order.status)) {
+    return 'Cần nhận hàng và xác nhận thanh toán đủ trước khi nhập kho.';
   }
   if (driverInfo?.incidentReport?.damagedItems?.length) {
     return 'Đơn có báo cáo hàng hỏng. Cần nhập theo số lượng thực nhận để tránh cộng cả hàng hỏng.';

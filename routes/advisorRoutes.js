@@ -5,7 +5,7 @@ const {getSalesCalendar}=require('../services/salesCalendar');
 const {answerWithAI}=require('../services/aiAdvisor');
 function createAdvisorRoutes(prisma,requireAuth,config) {
  const router=express.Router();
- router.use(requireAuth,requireRole('STORE_OWNER'));
+ router.use(requireAuth, requireRole('STORE_OWNER', 'SUPPLIER'));
  router.use(rateLimit({windowMs:60000,limit:15,keyGenerator:req=>String(req.auth.user.id),standardHeaders:'draft-7',legacyHeaders:false,message:{message:'Bạn hỏi hơi nhanh. Vui lòng chờ một phút rồi thử lại.'}}));
  router.get('/status',(req,res)=>res.json({configured:Boolean(config.aiApiKey && config.aiModel)}));
  router.get('/calendar',async(req,res,next)=>{

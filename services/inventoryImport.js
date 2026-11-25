@@ -7,11 +7,11 @@ const headerAliases = {
   name: ['ten san pham', 'san pham', 'ten hang', 'mat hang'],
   unit: ['don vi', 'dvt', 'don vi tinh'],
   quantity: ['so luong nhap', 'so luong', 'sl nhap', 'sl', 'so luong ton'],
-  purchasePrice: ['gia nhap', 'gia von', 'don gia nhap'],
-  sellingPrice: ['gia ban', 'don gia ban'],
+  purchasePrice: ['gia nhap', 'gia von', 'don gia nhap', 'gia nhap vnd', 'don gia nhap vnd'],
+  sellingPrice: ['gia ban', 'don gia ban', 'gia ban vnd', 'don gia ban vnd'],
   supplierName: ['nha cung cap', 'ncc', 'ten nha cung cap', 'ten ncc', 'nguon hang', 'don vi cung cap', 'nha phan phoi', 'dai ly'],
-  receivedAt: ['ngay nhap', 'ngay nhan hang', 'ngay giao dich'],
-  expiryDate: ['han su dung', 'hsd', 'ngay het han'],
+  receivedAt: ['ngay nhap', 'ngay nhan hang', 'ngay giao dich', 'ngay nhap dd mm yyyy'],
+  expiryDate: ['han su dung', 'hsd', 'ngay het han', 'han su dung dd mm yyyy'],
   note: ['ghi chu', 'mo ta'],
 };
 

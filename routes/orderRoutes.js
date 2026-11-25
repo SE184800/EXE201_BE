@@ -426,7 +426,12 @@ function createOrderRoutes(prisma, requireAuth) {
     if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ message: 'Mã đơn hàng không hợp lệ.' });
     const { method, amount } = req.body || {};
     if (!['COD', 'QR', 'WALLET'].includes(method)) {
-      return res.status(400).json({ message: 'Phương thức thanh toán phải là COD, QR hoặc WALLET.' });
+      return res.status(400).json({ message: 'Phương thức thanh toán phải là WALLET (Ví điện tử).' });
+    }
+    if (method !== 'WALLET' && Number(amount ?? 1) > 0) {
+      return res.status(400).json({
+        message: 'Hệ thống áp dụng thanh toán thống nhất 100% qua Ví điện tử SupplyMind để đảm bảo minh bạch dòng tiền và đối soát hoa hồng tự động.',
+      });
     }
     try {
       const buyerId = req.auth.user.id;
@@ -508,6 +513,9 @@ function createOrderRoutes(prisma, requireAuth) {
         // driver already fetched above
         if (due > 0 && driver?.paymentInfo?.status !== 'CONFIRMED' && !fullyPaidByWallet(current, driver)) throw problem(409, 'Chủ vựa chưa xác nhận tiền thanh toán.');
         if (current.orderPayment?.refund) throw problem(409, 'Đơn đã hoàn tiền, không thể hoàn tất.');
+        if (!current.inventoryImportedAt && Number(current.total) > 0) {
+          throw problem(409, 'Vui lòng hoàn tất nhập hàng vào kho trước khi chuyển đơn sang trạng thái Hoàn tất.');
+        }
         const saved = await tx.wholesaleOrder.update({ where: { id }, data: { status: 'COMPLETED', deliveredAt: current.deliveredAt || new Date(), commissionAmount: current.commissionRate === null ? null : current.subtotal.mul(current.commissionRate).div(100).toDecimalPlaces(2) }, include });
         await settleOrderToSupplier(tx, saved);
         if (current.depositStatus === 'PAID' && Number(current.depositAmount) > 0) {
