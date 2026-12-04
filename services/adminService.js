@@ -614,7 +614,7 @@ const DEFAULT_ADMIN_REASON = 'Giải quyết vấn đề phát sinh';
     const dates = period(query), region = textFilter(query.region, 100);
     const where = { status: { in: ['DELIVERED', 'COMPLETED'] }, deliveredAt: dates.range, ...(region ? { supplierRegion: region } : {}) };
     const regionSql = region ? Prisma.sql`AND o.supplierRegion = ${region}` : Prisma.empty;
-    const [totals, paid, unpaid, users, pending, legacyOrders, daily, topProducts, regions, recentOrders] = await Promise.all([
+    const [totals, paid, unpaid, users, pending, legacyOrders, daily, topProducts, regions, recentOrders, allSubs, subPayments] = await Promise.all([
       prisma.wholesaleOrder.aggregate({ where, _count: true, _sum: { subtotal: true, commissionAmount: true } }),
       prisma.wholesaleOrder.aggregate({ where: { status: { in: ['DELIVERED', 'COMPLETED'] }, commissionPaidAt: dates.range, ...(region ? { supplierRegion: region } : {}) }, _sum: { commissionAmount: true } }),
       prisma.wholesaleOrder.aggregate({ where: { ...where, commissionPaidAt: null }, _sum: { commissionAmount: true } }),
@@ -640,9 +640,69 @@ const DEFAULT_ADMIN_REASON = 'Giải quyết vấn đề phát sinh';
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 50
+      }),
+      prisma.subscription.findMany({
+        where: {
+          user: {
+            deletedAt: null,
+            role: { code: { in: ['STORE_OWNER', 'SUPPLIER'] } },
+          },
+        },
+        select: {
+          status: true,
+          trialEndsAt: true,
+          currentPeriodEnd: true,
+        },
+      }),
+      prisma.subscriptionPayment.aggregate({
+        where: { status: 'PAID' },
+        _sum: { amount: true },
+        _count: true,
       })
     ]);
     const counts = await prisma.role.findMany({ where: { id: { in: users.map(u => u.roleId) } } });
+
+    const now = new Date();
+    let vipCount = 0;
+    let trialCount = 0;
+    let expiredCount = 0;
+
+    for (const sub of (allSubs || [])) {
+      const accessEndsAt = sub.status === 'TRIAL' ? sub.trialEndsAt : sub.currentPeriodEnd;
+      const hasAccess = Boolean(accessEndsAt && accessEndsAt > now && ['TRIAL', 'ACTIVE'].includes(sub.status));
+      if (hasAccess) {
+        if (sub.status === 'ACTIVE') {
+          vipCount += 1;
+        } else if (sub.status === 'TRIAL') {
+          trialCount += 1;
+        }
+      } else {
+        expiredCount += 1;
+      }
+    }
+
+    const totalPartners = users.reduce((sum, u) => sum + u._count, 0);
+    const accounted = vipCount + trialCount + expiredCount;
+    if (totalPartners > accounted) {
+      expiredCount += (totalPartners - accounted);
+    }
+    const totalUsers = Math.max(totalPartners, accounted);
+    const vipPercentage = totalUsers > 0 ? Number(((vipCount / totalUsers) * 100).toFixed(1)) : 0;
+    const trialPercentage = totalUsers > 0 ? Number(((trialCount / totalUsers) * 100).toFixed(1)) : 0;
+    const expiredPercentage = totalUsers > 0 ? Number(((expiredCount / totalUsers) * 100).toFixed(1)) : 0;
+
+    const subscriptions = {
+      totalUsers,
+      vipCount,
+      vipPercentage,
+      trialCount,
+      trialPercentage,
+      expiredCount,
+      expiredPercentage,
+      revenue: number(subPayments?._sum?.amount),
+      paidCount: subPayments?._count || 0,
+    };
+
     return {
       from: dates.from,
       to: dates.to,
@@ -654,6 +714,7 @@ const DEFAULT_ADMIN_REASON = 'Giải quyết vấn đề phát sinh';
       pendingVerifications: pending,
       legacyOrders,
       users: Object.fromEntries(users.map(u => [counts.find(r => r.id === u.roleId).code, u._count])),
+      subscriptions,
       daily: daily.map(d => ({ ...d, gmv: number(d.gmv) })),
       topProducts: topProducts.map(p => ({ ...p, quantity: number(p.quantity), revenue: number(p.revenue) })),
       regions: regions.map(r => r.supplierRegion),
